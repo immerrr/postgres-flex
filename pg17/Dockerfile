@@ -55,18 +55,20 @@ RUN set -eux; \
 ENV LANG en_US.utf8
 
 RUN apt-get update && apt-get install --no-install-recommends -y \
-    ca-certificates iproute2 curl bash dnsutils vim socat procps ssh gnupg rsync barman-cli barman barman-cli-cloud python3-setuptools cron gosu \
+    ca-certificates iproute2 curl bash dnsutils vim socat procps ssh gnupg rsync python3-setuptools cron gosu \
     && apt autoremove -y && apt clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-# Install PostgreSQL
+# Install PostgreSQL, and Barman from the same repository. The Barman 3.10 of Ubuntu 24.04 keeps each
+# part of a backup on the disk until the backup ends.
 RUN curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/postgresql-archive-keyring.gpg && \
     echo "deb [signed-by=/usr/share/keyrings/postgresql-archive-keyring.gpg] http://apt.postgresql.org/pub/repos/apt/ noble-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
     apt-get update && apt-get install --no-install-recommends -y \
         postgresql-${PG_MAJOR_VERSION} \
         postgresql-client-${PG_MAJOR_VERSION} \
         postgresql-contrib-${PG_MAJOR_VERSION} \
-        postgresql-${PG_MAJOR_VERSION}-repmgr=${REPMGR_VERSION}.\*
+        postgresql-${PG_MAJOR_VERSION}-repmgr=${REPMGR_VERSION}.\* \
+        barman barman-cli barman-cli-cloud
 
 # PostGIS
 RUN apt-get update && apt-get install --no-install-recommends -y \
