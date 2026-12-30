@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/fly-apps/postgres-flex/internal/privnet"
 	"github.com/fly-apps/postgres-flex/internal/utils"
@@ -26,6 +27,9 @@ const (
 	UnknownRoleName = ""
 
 	repmgrConsulKey = "repmgr"
+
+	primaryResolutionRetryInterval = time.Second
+	primaryResolutionTimeout       = time.Minute
 )
 
 type RepMgr struct {
@@ -113,7 +117,7 @@ func (r *RepMgr) initialize() error {
 	}
 
 	entriesStr := strings.Join(entries, "")
-	if err := os.WriteFile(r.ConfigPath, []byte(entriesStr), 0600); err != nil {
+	if err := os.WriteFile(r.ConfigPath, []byte(entriesStr), 0o600); err != nil {
 		return fmt.Errorf("failed to create %s: %s", r.ConfigPath, err)
 	}
 
@@ -123,7 +127,7 @@ func (r *RepMgr) initialize() error {
 
 	// Create password file that repmgr will hook into for internal operations.
 	passStr := fmt.Sprintf("*:*:*:%s:%s", r.Credentials.Username, r.Credentials.Password)
-	if err := os.WriteFile(r.PasswordConfigPath, []byte(passStr), 0600); err != nil {
+	if err := os.WriteFile(r.PasswordConfigPath, []byte(passStr), 0o600); err != nil {
 		return fmt.Errorf("failed to write file %s: %s", r.PasswordConfigPath, err)
 	}
 
@@ -335,6 +339,7 @@ func (r *RepMgr) regenReplicationConf(ctx context.Context) error {
 		"standby", "clone", "-F"); err != nil {
 		return fmt.Errorf("failed to regenerate replication conf: %s", err)
 	}
+
 	return nil
 }
 
@@ -511,6 +516,31 @@ func (r *RepMgr) ResolvePrimaryOverDNS(ctx context.Context) (*Member, error) {
 	return target, nil
 }
 
+// WaitForPrimaryOverDNS waits for the elected primary to finish initializing
+// and become available for cloning.
+func (r *RepMgr) WaitForPrimaryOverDNS(ctx context.Context) (*Member, error) {
+	waitCtx, cancel := context.WithTimeout(ctx, primaryResolutionTimeout)
+	defer cancel()
+
+	ticker := time.NewTicker(primaryResolutionRetryInterval)
+	defer ticker.Stop()
+
+	var lastErr error
+	for {
+		primary, err := r.ResolvePrimaryOverDNS(waitCtx)
+		if err == nil {
+			return primary, nil
+		}
+		lastErr = err
+
+		select {
+		case <-waitCtx.Done():
+			return nil, fmt.Errorf("waiting for cloneable primary: %w (last error: %v)", waitCtx.Err(), lastErr)
+		case <-ticker.C:
+		}
+	}
+}
+
 func (r *RepMgr) InRegionPeerIPs(ctx context.Context) ([]net.IPAddr, error) {
 	targets := fmt.Sprintf("%s.%s", r.PrimaryRegion, r.AppName)
 	return privnet.AllPeers(ctx, targets)
@@ -528,6 +558,7 @@ func (r *RepMgr) InRegionPeerMachines(ctx context.Context) ([]string, error) {
 			machineIDs = append(machineIDs, machine.Id)
 		}
 	}
+
 	return machineIDs, nil
 }
 

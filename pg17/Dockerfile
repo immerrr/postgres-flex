@@ -1,8 +1,8 @@
-ARG PG_VERSION=17.2
+ARG PG_VERSION=17.11
 ARG PG_MAJOR_VERSION=17
 ARG VERSION=custom
 
-FROM golang:1.23 AS builder
+FROM golang:1.26 AS builder
 
 WORKDIR /go/src/github.com/fly-apps/fly-postgres
 COPY . .
@@ -26,7 +26,7 @@ ARG PG_MAJOR_VERSION
 ARG PG_VERSION
 ARG POSTGIS_MAJOR=3
 ARG HAPROXY_VERSION=2.8
-ARG REPMGR_VERSION=5.5.0+debpgdg-1.pgdg24.04+1
+ARG REPMGR_VERSION=5.5.0+debpgdg-3.pgdg24.04+1
 
 ENV PGDATA=/data/postgresql
 ENV PGPASSFILE=/data/.pgpass
