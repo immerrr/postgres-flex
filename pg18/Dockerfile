@@ -26,7 +26,7 @@ ARG PG_MAJOR_VERSION
 ARG PG_VERSION
 ARG POSTGIS_MAJOR=3
 ARG HAPROXY_VERSION=3.3
-ARG REPMGR_VERSION=5.5.0+debpgdg-3.pgdg24.04+1
+ARG REPMGR_VERSION=5.5
 
 ENV PGDATA=/data/postgresql
 ENV PGPASSFILE=/data/.pgpass
@@ -66,7 +66,7 @@ RUN curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmo
         postgresql-${PG_MAJOR_VERSION} \
         postgresql-client-${PG_MAJOR_VERSION} \
         postgresql-contrib-${PG_MAJOR_VERSION} \
-        postgresql-${PG_MAJOR_VERSION}-repmgr=${REPMGR_VERSION}
+        postgresql-${PG_MAJOR_VERSION}-repmgr=${REPMGR_VERSION}.\*
 
 # PostGIS
 RUN apt-get update && apt-get install --no-install-recommends -y \
